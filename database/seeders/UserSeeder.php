@@ -11,6 +11,7 @@ class UserSeeder extends Seeder
     {
         // Admin
         User::factory()->admin()->create([
+            'name'  => 'Admin',
             'email' => 'admin@emakhtaba.co.ke',
         ]);
 

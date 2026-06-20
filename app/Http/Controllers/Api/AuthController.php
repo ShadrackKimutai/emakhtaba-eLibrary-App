@@ -14,11 +14,13 @@ class AuthController extends Controller
     public function registerPremium(Request $request)
     {
         $data = $request->validate([
+            'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users',
             'password' => 'required|string|min:8|confirmed',
         ]);
 
         $user = User::create([
+            'name'           => $data['name'],
             'email'          => $data['email'],
             'password'       => Hash::make($data['password']),
             'user_type'      => 'premium',
@@ -34,12 +36,14 @@ class AuthController extends Controller
     public function registerShortTerm(Request $request)
     {
         $data = $request->validate([
+            'name'  => 'nullable|string|max:255',
             'email' => 'required|email|unique:users',
         ]);
 
         $temporaryPassword = \Illuminate\Support\Str::random(12);
 
         $user = User::create([
+            'name'           => $data['name'] ?? null,
             'email'          => $data['email'],
             'password'       => Hash::make($temporaryPassword),
             'user_type'      => 'short_term',
