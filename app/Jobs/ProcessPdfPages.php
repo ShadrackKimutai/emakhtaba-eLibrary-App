@@ -37,24 +37,18 @@ class ProcessPdfPages implements ShouldQueue
             $dir = "resources/{$this->resource->id}";
             Storage::disk('public')->makeDirectory($dir);
 
-            // Convert all pages first; only commit to DB after all succeed
-            $newImages = [];
-            for ($page = 1; $page <= $pageCount; $page++) {
-                $filename = "{$dir}/page-{$page}.jpg";
-                $outputPath = Storage::disk('public')->path($filename);
-                $pdf->selectPage($page)->save($outputPath);
-                $newImages[] = [
-                    'page_number' => $page,
-                    'image_path'  => '/storage/' . $filename,
-                    'file_size'   => filesize($outputPath),
-                ];
-            }
+            // Convert only page 1 for the cover image
+            $filename = "{$dir}/page-1.jpg";
+            $outputPath = Storage::disk('public')->path($filename);
+            $pdf->selectPage(1)->save($outputPath);
 
-            // All pages converted — now swap in DB
             ResourcePageImage::where('resource_id', $this->resource->id)->delete();
-            foreach ($newImages as $img) {
-                ResourcePageImage::create(['resource_id' => $this->resource->id, ...$img]);
-            }
+            ResourcePageImage::create([
+                'resource_id' => $this->resource->id,
+                'page_number' => 1,
+                'image_path'  => '/storage/' . $filename,
+                'file_size'   => filesize($outputPath),
+            ]);
 
             $this->resource->update(['page_count' => $pageCount]);
         } catch (\Throwable $e) {
