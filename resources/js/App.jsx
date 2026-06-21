@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute, AdminRoute } from './components/ProtectedRoute';
 import Layout from './components/Layout';
+import ErrorBoundary from './components/ErrorBoundary';
 
 import Browse         from './pages/Browse';
 import Login          from './pages/Login';
@@ -19,6 +20,7 @@ export default function App() {
         <BrowserRouter>
             <AuthProvider>
                 <Layout>
+                    <ErrorBoundary>
                     <Routes>
                         {/* Public */}
                         <Route path="/"                  element={<Browse />} />
@@ -44,6 +46,7 @@ export default function App() {
 
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
+                    </ErrorBoundary>
                 </Layout>
             </AuthProvider>
         </BrowserRouter>

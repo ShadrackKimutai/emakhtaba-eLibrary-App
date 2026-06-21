@@ -8,7 +8,13 @@ class PricingService
 {
     public function getLatestConfig(): PricingConfig
     {
-        return PricingConfig::latest()->firstOrFail();
+        $config = PricingConfig::latest()->first();
+
+        if (! $config) {
+            abort(503, 'Pricing has not been configured yet. Please contact an administrator.');
+        }
+
+        return $config;
     }
 
     public function calculatePrice(string $borrowType): float

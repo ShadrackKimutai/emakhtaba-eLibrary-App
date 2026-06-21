@@ -8,10 +8,12 @@ export default function AdminPricing() {
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
-        client.get('/pricing').then((res) => {
-            const p = res.data;
-            setForm({ hour_rate: p.hour_rate, day_rate: p.day_rate, premium_month_rate: p.premium_month_rate });
-        });
+        client.get('/pricing')
+            .then((res) => {
+                const p = res.data;
+                setForm({ hour_rate: p.hour_rate, day_rate: p.day_rate, premium_month_rate: p.premium_month_rate });
+            })
+            .catch(() => setMsg('Could not load current pricing.'));
     }, []);
 
     const handleSubmit = async (e) => {

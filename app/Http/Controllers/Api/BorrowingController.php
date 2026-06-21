@@ -37,7 +37,16 @@ class BorrowingController extends Controller
         ]);
 
         $resource = Resource::findOrFail($data['resource_id']);
-        $record = $this->borrowing->initiateBorrow($request->user(), $resource, $data['borrow_type']);
+
+        try {
+            $record = $this->borrowing->initiateBorrow($request->user(), $resource, $data['borrow_type']);
+        } catch (\App\Exceptions\ResourceUnavailableException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        } catch (\App\Exceptions\BorrowingNotAllowedException|\App\Exceptions\AccountBlockedException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\App\Exceptions\SubscriptionExpiredException $e) {
+            return response()->json(['message' => $e->getMessage()], 402);
+        }
 
         return response()->json(['borrow' => $record], 201);
     }

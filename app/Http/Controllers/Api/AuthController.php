@@ -53,9 +53,8 @@ class AuthController extends Controller
         // TODO: email $temporaryPassword to the user
 
         return response()->json([
-            'user'              => $user,
-            'temporary_password' => $temporaryPassword, // remove in production
-            'token'             => $user->createToken('api')->plainTextToken,
+            'user'  => $user,
+            'token' => $user->createToken('api')->plainTextToken,
         ], 201);
     }
 

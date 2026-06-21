@@ -4,22 +4,32 @@ import { adminUsers, blockUser, unblockUser } from '../../api/admin';
 export default function AdminUsers() {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
 
     const load = () => {
-        adminUsers().then((res) => setUsers(res.data)).finally(() => setLoading(false));
+        setError('');
+        adminUsers()
+            .then((res) => setUsers(res.data.data ?? res.data))
+            .catch(() => setError('Failed to load users.'))
+            .finally(() => setLoading(false));
     };
 
     useEffect(() => { load(); }, []);
 
     const toggle = async (user) => {
-        if (user.account_blocked) {
-            await unblockUser(user.id);
-        } else {
-            const reason = prompt('Block reason:');
-            if (!reason) return;
-            await blockUser(user.id, { reason });
+        setError('');
+        try {
+            if (user.account_blocked) {
+                await unblockUser(user.id);
+            } else {
+                const reason = prompt('Block reason:');
+                if (!reason) return;
+                await blockUser(user.id, { reason });
+            }
+            load();
+        } catch (err) {
+            setError(err.response?.data?.message ?? 'Action failed.');
         }
-        load();
     };
 
     if (loading) return <div className="text-center py-10 text-gray-400">Loading…</div>;
@@ -27,6 +37,7 @@ export default function AdminUsers() {
     return (
         <div>
             <h2 className="text-lg font-semibold mb-4">Users ({users.length})</h2>
+            {error && <div className="mb-4 text-sm px-4 py-3 bg-red-50 text-red-600 rounded-lg">{error}</div>}
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                     <thead>

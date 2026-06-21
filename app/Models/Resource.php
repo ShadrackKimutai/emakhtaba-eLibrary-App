@@ -4,20 +4,48 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Resource extends Model
 {
     use HasFactory;
 
     protected $fillable = [
-        'title',
-        'description',
-        'file_path',
-        'obfuscated_token',
-        'page_count',
-        'file_size',
-        'uploaded_by',
+        'title', 'subtitle', 'description', 'abstract',
+        'authors', 'editors', 'translators',
+        'edition', 'publisher', 'place_of_publication',
+        'year_of_publication', 'publication_date',
+        'isbn', 'issn', 'doi',
+        'volume', 'issue_number', 'page_range', 'series_title',
+        'keywords', 'language', 'document_type',
+        'institution', 'department',
+        'conference_name', 'conference_location', 'conference_date',
+        'source_url', 'date_of_access', 'file_format',
+        'file_path', 'obfuscated_token', 'page_count', 'file_size', 'uploaded_by',
     ];
+
+    protected $casts = [
+        'authors'          => 'array',
+        'editors'          => 'array',
+        'translators'      => 'array',
+        'keywords'         => 'array',
+        'publication_date' => 'date',
+        'conference_date'  => 'date',
+        'date_of_access'   => 'date',
+    ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (Resource $resource) {
+            // Delete the original PDF
+            if ($resource->file_path) {
+                Storage::delete($resource->file_path);
+            }
+
+            // Delete the entire page-images directory for this resource
+            Storage::disk('public')->deleteDirectory("resources/{$resource->id}");
+        });
+    }
 
     // ── Relationships ────────────────────────────────────────────────────────
 

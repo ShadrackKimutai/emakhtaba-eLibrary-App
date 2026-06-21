@@ -28,10 +28,14 @@ export default function Dashboard() {
     const { user } = useAuth();
     const [borrows, setBorrows] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [actionError, setActionError] = useState('');
 
     const load = () => {
+        setError('');
         myResources()
             .then((res) => setBorrows(res.data))
+            .catch(() => setError('Failed to load your borrowed resources.'))
             .finally(() => setLoading(false));
     };
 
@@ -39,8 +43,13 @@ export default function Dashboard() {
 
     const handleRelinquish = async (recordId) => {
         if (!confirm('Return this resource early?')) return;
-        await relinquish(recordId);
-        load();
+        setActionError('');
+        try {
+            await relinquish(recordId);
+            load();
+        } catch (err) {
+            setActionError(err.response?.data?.message ?? 'Could not return this resource.');
+        }
     };
 
     return (
@@ -62,8 +71,13 @@ export default function Dashboard() {
                 </Link>
             </div>
 
+            {actionError && (
+                <div className="mb-4 text-sm px-4 py-3 bg-red-50 text-red-600 rounded-lg">{actionError}</div>
+            )}
             {loading ? (
                 <div className="text-center py-20 text-gray-400">Loading…</div>
+            ) : error ? (
+                <div className="text-center py-20 text-red-400">{error}</div>
             ) : borrows.length === 0 ? (
                 <div className="text-center py-20">
                     <p className="text-gray-400 mb-4">You haven't borrowed anything yet.</p>

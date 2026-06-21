@@ -4,9 +4,12 @@ import client from '../api/client';
 
 export default function Pricing() {
     const [pricing, setPricing] = useState(null);
+    const [error, setError] = useState('');
 
     useEffect(() => {
-        client.get('/pricing').then((res) => setPricing(res.data));
+        client.get('/pricing')
+            .then((res) => setPricing(res.data))
+            .catch(() => setError('Could not load pricing. Please try again later.'));
     }, []);
 
     const plans = pricing ? [
@@ -38,7 +41,9 @@ export default function Pricing() {
             <h1 className="text-2xl font-semibold mb-2 text-center">Pricing</h1>
             <p className="text-center text-gray-500 text-sm mb-10">Choose the plan that works for you.</p>
 
-            {!pricing ? (
+            {error ? (
+                <div className="text-center py-10 text-red-400">{error}</div>
+            ) : !pricing ? (
                 <div className="text-center py-10 text-gray-400">Loading…</div>
             ) : (
                 <div className="grid sm:grid-cols-2 gap-6">

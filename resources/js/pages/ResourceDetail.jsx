@@ -1,25 +1,38 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getResource, previewResource } from '../api/resources';
+import { getResource } from '../api/resources';
 import { initiateBorrow } from '../api/borrowing';
 import { useAuth } from '../contexts/AuthContext';
+
+function MetaRow({ label, value }) {
+    if (!value && value !== 0) return null;
+    return (
+        <div className="flex flex-col">
+            <span className="text-[10px] uppercase tracking-wider text-gray-400 font-medium">{label}</span>
+            <span className="text-sm text-gray-700 mt-0.5 break-words">{value}</span>
+        </div>
+    );
+}
+
+function joinArray(arr) {
+    if (!arr || !arr.length) return null;
+    return Array.isArray(arr) ? arr.join(', ') : arr;
+}
 
 export default function ResourceDetail() {
     const { id } = useParams();
     const { user } = useAuth();
     const navigate = useNavigate();
     const [resource, setResource] = useState(null);
-    const [previews, setPreviews] = useState([]);
     const [loading, setLoading] = useState(true);
     const [borrowing, setBorrowing] = useState(false);
     const [message, setMessage] = useState('');
+    const [borrowType, setBorrowType] = useState('day');
 
     useEffect(() => {
-        Promise.all([getResource(id), previewResource(id)])
-            .then(([r, p]) => {
-                setResource(r.data);
-                setPreviews(p.data ?? []);
-            })
+        getResource(id)
+            .then((r) => setResource(r.data))
+            .catch(() => setMessage('Failed to load resource.'))
             .finally(() => setLoading(false));
     }, [id]);
 
@@ -28,8 +41,9 @@ export default function ResourceDetail() {
         setBorrowing(true);
         setMessage('');
         try {
-            await initiateBorrow({ resource_id: id });
-            setMessage('Borrow initiated! Go to your dashboard to confirm.');
+            const type = user.user_type === 'premium' ? 'premium' : borrowType;
+            await initiateBorrow({ resource_id: id, borrow_type: type });
+            setMessage('Borrowed! Go to your dashboard to start reading.');
         } catch (err) {
             setMessage(err.response?.data?.message ?? 'Could not borrow this resource.');
         } finally {
@@ -40,45 +54,165 @@ export default function ResourceDetail() {
     if (loading) return <div className="text-center py-20 text-gray-400">Loading…</div>;
     if (!resource) return <div className="text-center py-20 text-gray-400">Resource not found.</div>;
 
-    return (
-        <div className="max-w-3xl mx-auto">
-            <h1 className="text-2xl font-semibold mb-2">{resource.title}</h1>
-            <p className="text-gray-500 text-sm mb-6">{resource.description}</p>
+    const cover = resource.page_images?.[0]?.image_path ?? resource.cover_image_url;
+    const authors = joinArray(resource.authors);
 
-            <div className="flex gap-4 text-sm text-gray-500 mb-6">
-                <span>{resource.page_count} pages</span>
-                <span>{(resource.file_size / 1024 / 1024).toFixed(1)} MB</span>
+    return (
+        <div>
+
+            {/* ── Hero banner — full viewport width ── */}
+            <div
+                className="relative overflow-hidden -mt-8"
+                style={{ width: '100vw', marginLeft: 'calc(50% - 50vw)', height: '18rem' }}
+            >
+                {cover ? (
+                    <>
+                        <img
+                            src={cover}
+                            alt=""
+                            className="absolute inset-0 w-full h-full object-cover scale-110 blur-md brightness-50"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/20" />
+                    </>
+                ) : (
+                    <div className="absolute inset-0 bg-gradient-to-br from-indigo-800 to-indigo-950" />
+                )}
+                <div className="relative h-full flex flex-col justify-end max-w-6xl mx-auto px-8 pb-8 w-full">
+                    {resource.document_type && (
+                        <span className="text-xs font-medium text-indigo-300 uppercase tracking-widest mb-2">
+                            {resource.document_type}
+                        </span>
+                    )}
+                    <h1 className="text-3xl md:text-4xl font-bold text-white leading-tight">
+                        {resource.title}
+                    </h1>
+                    {resource.subtitle && (
+                        <p className="text-indigo-200 text-base mt-1.5">{resource.subtitle}</p>
+                    )}
+                    <p className="text-gray-300 text-sm mt-2">
+                        {[authors, resource.year_of_publication, resource.language].filter(Boolean).join(' · ')}
+                    </p>
+                </div>
             </div>
 
-            {message && (
-                <div className={`text-sm px-4 py-3 rounded-lg mb-4 ${message.includes('initiated') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                    {message}
-                </div>
-            )}
+            {/* ── Body ── */}
+            <div className="flex gap-8 items-start py-8">
 
-            <button
-                onClick={handleBorrow}
-                disabled={borrowing}
-                className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50 text-sm font-medium mb-8"
-            >
-                {borrowing ? 'Processing…' : 'Borrow this resource'}
-            </button>
+                {/* ── Left column: cover + metadata ── */}
+                <div className="w-56 shrink-0 space-y-5">
 
-            {previews.length > 0 && (
-                <div>
-                    <h2 className="text-lg font-medium mb-3">Preview (first 3 pages)</h2>
-                    <div className="space-y-3">
-                        {previews.map((p) => (
-                            <img
-                                key={p.id}
-                                src={p.image_path}
-                                alt={`Page ${p.page_number}`}
-                                className="w-full rounded-lg border border-gray-200"
-                            />
-                        ))}
+                    {/* Cover image */}
+                    <div className="w-full aspect-[2/3] bg-indigo-50 rounded-xl overflow-hidden shadow-lg">
+                        {cover
+                            ? <img src={cover} alt={resource.title} className="w-full h-full object-cover" />
+                            : <div className="w-full h-full flex items-center justify-center text-indigo-200 text-5xl">📖</div>
+                        }
+                    </div>
+
+                    {/* Metadata grid */}
+                    <div className="bg-gray-50 rounded-xl p-4 space-y-3 border border-gray-100">
+                        <MetaRow label="Author(s)"      value={authors} />
+                        <MetaRow label="Editor(s)"      value={joinArray(resource.editors)} />
+                        <MetaRow label="Translator(s)"  value={joinArray(resource.translators)} />
+                        <MetaRow label="Publisher"      value={resource.publisher} />
+                        <MetaRow label="Place"          value={resource.place_of_publication} />
+                        <MetaRow label="Year"           value={resource.year_of_publication} />
+                        <MetaRow label="Edition"        value={resource.edition} />
+                        <MetaRow label="Series"         value={resource.series_title} />
+                        <MetaRow label="ISBN"           value={resource.isbn} />
+                        <MetaRow label="ISSN"           value={resource.issn} />
+                        <MetaRow label="DOI"            value={resource.doi} />
+                        <MetaRow label="Volume"         value={resource.volume} />
+                        <MetaRow label="Issue"          value={resource.issue_number} />
+                        <MetaRow label="Pages"          value={resource.page_range ?? (resource.page_count ? `${resource.page_count} pages` : null)} />
+                        <MetaRow label="Language"       value={resource.language} />
+                        <MetaRow label="Format"         value={resource.file_format} />
+                        <MetaRow label="Institution"    value={resource.institution} />
+                        <MetaRow label="Department"     value={resource.department} />
+                        <MetaRow label="Conference"     value={resource.conference_name} />
+                        <MetaRow label="Conf. location" value={resource.conference_location} />
+                        {resource.source_url && (
+                            <div className="flex flex-col">
+                                <span className="text-[10px] uppercase tracking-wider text-gray-400 font-medium">URL</span>
+                                <a href={resource.source_url} target="_blank" rel="noreferrer"
+                                    className="text-sm text-indigo-600 hover:underline mt-0.5 break-all">
+                                    {resource.source_url}
+                                </a>
+                            </div>
+                        )}
+                        {resource.keywords?.length > 0 && (
+                            <div className="flex flex-col">
+                                <span className="text-[10px] uppercase tracking-wider text-gray-400 font-medium">Keywords</span>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                    {resource.keywords.map((k) => (
+                                        <span key={k} className="text-xs bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full">
+                                            {k}
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
-            )}
+
+                {/* ── Right column: description + borrow ── */}
+                <div className="flex-1 min-w-0 space-y-6">
+
+                    {/* Description / abstract */}
+                    {(resource.description || resource.abstract) && (
+                        <div className="space-y-4">
+                            {resource.description && (
+                                <p className="text-gray-600 leading-relaxed">{resource.description}</p>
+                            )}
+                            {resource.abstract && resource.abstract !== resource.description && (
+                                <div>
+                                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Abstract</p>
+                                    <p className="text-gray-600 leading-relaxed text-sm">{resource.abstract}</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Borrow */}
+                    <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-3">
+                        {message && (
+                            <div className={`text-sm px-3 py-2 rounded-lg ${message.includes('Borrowed') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                                {message}
+                            </div>
+                        )}
+
+                        {user && user.user_type !== 'premium' && (
+                            <div>
+                                <p className="text-xs text-gray-400 mb-2">Borrow duration</p>
+                                <div className="flex gap-2">
+                                    {['hour', 'day', 'week'].map((t) => (
+                                        <button
+                                            key={t}
+                                            onClick={() => setBorrowType(t)}
+                                            className={`px-4 py-1.5 rounded-lg border text-sm capitalize transition-colors ${borrowType === t ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300 text-gray-600 hover:border-indigo-400'}`}
+                                        >
+                                            {t}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <button
+                            onClick={handleBorrow}
+                            disabled={borrowing}
+                            className="w-full bg-indigo-600 text-white py-2.5 rounded-lg hover:bg-indigo-700 disabled:opacity-50 text-sm font-medium transition-colors"
+                        >
+                            {borrowing ? 'Processing…' : 'Borrow this resource'}
+                        </button>
+
+                        <p className="text-xs text-gray-400 text-center">
+                            {resource.page_count > 0 ? `${resource.page_count} pages · ` : ''}
+                            {((resource.file_size ?? 0) / 1024 / 1024).toFixed(1)} MB
+                        </p>
+                    </div>
+                </div>
+            </div>
         </div>
     );
 }

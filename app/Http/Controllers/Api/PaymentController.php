@@ -12,7 +12,11 @@ class PaymentController extends Controller
 
     public function setupIntent(Request $request)
     {
-        $intent = $request->user()->createSetupIntent();
+        try {
+            $intent = $request->user()->createSetupIntent();
+        } catch (\Stripe\Exception\ApiErrorException $e) {
+            return response()->json(['message' => 'Could not initialise payment: ' . $e->getMessage()], 502);
+        }
 
         return response()->json(['client_secret' => $intent->client_secret]);
     }
@@ -27,10 +31,16 @@ class PaymentController extends Controller
 
         $amount = $this->pricing->calculatePrice($data['borrow_type']);
 
-        $charge = $request->user()->charge(
-            (int) round($amount * 100),
-            $data['payment_method_id']
-        );
+        try {
+            $charge = $request->user()->charge(
+                (int) round($amount * 100),
+                $data['payment_method_id']
+            );
+        } catch (\Stripe\Exception\CardException $e) {
+            return response()->json(['message' => $e->getMessage()], 402);
+        } catch (\Stripe\Exception\ApiErrorException $e) {
+            return response()->json(['message' => 'Payment failed. Please try again.'], 502);
+        }
 
         return response()->json(['charge' => $charge, 'amount' => $amount]);
     }
@@ -49,13 +59,19 @@ class PaymentController extends Controller
 
         $priceId = config("cashier.prices.{$data['plan']}");
 
-        $subscription = $request->user()
-            ->newSubscription('default', $priceId)
-            ->create($data['payment_method_id']);
+        try {
+            $subscription = $request->user()
+                ->newSubscription('default', $priceId)
+                ->create($data['payment_method_id']);
+        } catch (\Stripe\Exception\CardException $e) {
+            return response()->json(['message' => $e->getMessage()], 402);
+        } catch (\Stripe\Exception\ApiErrorException $e) {
+            return response()->json(['message' => 'Subscription failed. Please try again.'], 502);
+        }
 
         $request->user()->update([
             'subscription_start_at' => now(),
-            'subscription_end_at'   => $subscription->ends_at,
+            'subscription_end_at'   => $subscription->ends_at ?? now()->addMonth(),
             'max_borrowable'        => 5,
         ]);
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Resource;
+use App\Models\ResourcePageImage;
 use App\Services\UrlObfuscationService;
 use Illuminate\Http\Request;
 
@@ -11,10 +12,18 @@ class ResourceController extends Controller
 {
     public function __construct(private UrlObfuscationService $obfuscation) {}
 
-    public function index()
+    public function index(Request $request)
     {
         return response()->json(
             Resource::select('id', 'title', 'description', 'page_count', 'file_size')
+                ->addSelect([
+                    'cover_image_url' => ResourcePageImage::select('image_path')
+                        ->whereColumn('resource_id', 'resources.id')
+                        ->orderBy('page_number')
+                        ->limit(1),
+                ])
+                ->when($request->search, fn($q, $s) => $q->where('title', 'ilike', "%{$s}%")
+                    ->orWhere('description', 'ilike', "%{$s}%"))
                 ->withCount('activeBorrows')
                 ->paginate(20)
         );
@@ -22,9 +31,9 @@ class ResourceController extends Controller
 
     public function show(Resource $resource)
     {
-        return response()->json(
-            $resource->load('pageImages')->loadCount('activeBorrows')
-        );
+        $resource->load('pageImages')->loadCount('activeBorrows');
+        $resource->cover_image_url = $resource->pageImages->first()?->image_path;
+        return response()->json($resource);
     }
 
     public function preview(Resource $resource)

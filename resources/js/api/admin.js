@@ -1,7 +1,7 @@
 import client from './client';
 
 export const adminUsers = () => client.get('/admin/users');
-export const blockUser = (id) => client.post(`/admin/users/${id}/block`);
+export const blockUser = (id, data) => client.post(`/admin/users/${id}/block`, data);
 export const unblockUser = (id) => client.post(`/admin/users/${id}/unblock`);
 export const adminResources = () => client.get('/admin/resources');
 export const uploadResource = (formData) =>
