@@ -45,7 +45,7 @@ class ProcessPdfPages implements ShouldQueue
                 $pdf->selectPage($page)->save($outputPath);
                 $newImages[] = [
                     'page_number' => $page,
-                    'image_path'  => Storage::disk('public')->url($filename),
+                    'image_path'  => '/storage/' . $filename,
                     'file_size'   => filesize($outputPath),
                 ];
             }
