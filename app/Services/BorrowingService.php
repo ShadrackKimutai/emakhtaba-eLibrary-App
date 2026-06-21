@@ -7,7 +7,9 @@ use App\Exceptions\ResourceUnavailableException;
 use App\Exceptions\SubscriptionExpiredException;
 use App\Models\BorrowingRecord;
 use App\Models\Resource;
+use App\Models\ResourcePageImage;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class BorrowingService
@@ -68,6 +70,26 @@ class BorrowingService
     public function returnBorrow(BorrowingRecord $record): void
     {
         $record->returnResource();
+        $this->purgeReadingPages($record->resource_id);
+    }
+
+    private function purgeReadingPages(int $resourceId): void
+    {
+        // Delete all pages beyond page 1 — page 1 is kept as the cover image
+        $pages = ResourcePageImage::where('resource_id', $resourceId)
+            ->where('page_number', '>', 1)
+            ->get();
+
+        foreach ($pages as $page) {
+            $path = public_path($page->image_path);
+            if (file_exists($path)) {
+                unlink($path);
+            }
+        }
+
+        ResourcePageImage::where('resource_id', $resourceId)
+            ->where('page_number', '>', 1)
+            ->delete();
     }
 
     /**
@@ -75,12 +97,16 @@ class BorrowingService
      */
     public function autoReturnExpiredBorrows(): int
     {
-        return BorrowingRecord::where('is_returned', false)
+        $expired = BorrowingRecord::where('is_returned', false)
             ->where('expires_at', '<', now())
-            ->update([
-                'is_returned' => true,
-                'returned_at' => now(),
-            ]);
+            ->get();
+
+        foreach ($expired as $record) {
+            $record->update(['is_returned' => true, 'returned_at' => now()]);
+            $this->purgeReadingPages($record->resource_id);
+        }
+
+        return $expired->count();
     }
 
     /**
