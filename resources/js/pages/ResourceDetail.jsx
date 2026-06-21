@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getResource } from '../api/resources';
-import { initiateBorrow } from '../api/borrowing';
+import { initiateBorrow, myResources } from '../api/borrowing';
 import { useAuth } from '../contexts/AuthContext';
 
 function MetaRow({ label, value }) {
@@ -28,13 +28,23 @@ export default function ResourceDetail() {
     const [borrowing, setBorrowing] = useState(false);
     const [message, setMessage] = useState('');
     const [borrowType, setBorrowType] = useState('day');
+    const [activeBorrow, setActiveBorrow] = useState(null);
 
     useEffect(() => {
         getResource(id)
             .then((r) => setResource(r.data))
             .catch(() => setMessage('Failed to load resource.'))
             .finally(() => setLoading(false));
-    }, [id]);
+
+        if (user) {
+            myResources()
+                .then((r) => {
+                    const found = r.data.find((b) => String(b.resource_id) === String(id));
+                    setActiveBorrow(found ?? null);
+                })
+                .catch(() => {});
+        }
+    }, [id, user]);
 
     const handleBorrow = async () => {
         if (!user) { navigate('/login'); return; }
@@ -42,8 +52,9 @@ export default function ResourceDetail() {
         setMessage('');
         try {
             const type = user.user_type === 'premium' ? 'premium' : borrowType;
-            await initiateBorrow({ resource_id: id, borrow_type: type });
-            setMessage('Borrowed! Go to your dashboard to start reading.');
+            const res = await initiateBorrow({ resource_id: id, borrow_type: type });
+            setActiveBorrow(res.data.borrow);
+            setMessage('');
         } catch (err) {
             setMessage(err.response?.data?.message ?? 'Could not borrow this resource.');
         } finally {
@@ -173,7 +184,7 @@ export default function ResourceDetail() {
                         </div>
                     )}
 
-                    {/* Borrow */}
+                    {/* Borrow / Read */}
                     <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-3">
                         {message && (
                             <div className={`text-sm px-3 py-2 rounded-lg ${message.includes('Borrowed') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
@@ -181,30 +192,40 @@ export default function ResourceDetail() {
                             </div>
                         )}
 
-                        {user && user.user_type !== 'premium' && (
-                            <div>
-                                <p className="text-xs text-gray-400 mb-2">Borrow duration</p>
-                                <div className="flex gap-2">
-                                    {['hour', 'day', 'week'].map((t) => (
-                                        <button
-                                            key={t}
-                                            onClick={() => setBorrowType(t)}
-                                            className={`px-4 py-1.5 rounded-lg border text-sm capitalize transition-colors ${borrowType === t ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300 text-gray-600 hover:border-indigo-400'}`}
-                                        >
-                                            {t}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
+                        {activeBorrow ? (
+                            <Link
+                                to={`/resources/${id}/read`}
+                                className="block w-full bg-indigo-600 text-white py-2.5 rounded-lg hover:bg-indigo-700 text-sm font-medium transition-colors text-center"
+                            >
+                                Read now →
+                            </Link>
+                        ) : (
+                            <>
+                                {user && user.user_type !== 'premium' && (
+                                    <div>
+                                        <p className="text-xs text-gray-400 mb-2">Borrow duration</p>
+                                        <div className="flex gap-2">
+                                            {['hour', 'day', 'week'].map((t) => (
+                                                <button
+                                                    key={t}
+                                                    onClick={() => setBorrowType(t)}
+                                                    className={`px-4 py-1.5 rounded-lg border text-sm capitalize transition-colors ${borrowType === t ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300 text-gray-600 hover:border-indigo-400'}`}
+                                                >
+                                                    {t}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                <button
+                                    onClick={handleBorrow}
+                                    disabled={borrowing}
+                                    className="w-full bg-indigo-600 text-white py-2.5 rounded-lg hover:bg-indigo-700 disabled:opacity-50 text-sm font-medium transition-colors"
+                                >
+                                    {borrowing ? 'Processing…' : 'Borrow this resource'}
+                                </button>
+                            </>
                         )}
-
-                        <button
-                            onClick={handleBorrow}
-                            disabled={borrowing}
-                            className="w-full bg-indigo-600 text-white py-2.5 rounded-lg hover:bg-indigo-700 disabled:opacity-50 text-sm font-medium transition-colors"
-                        >
-                            {borrowing ? 'Processing…' : 'Borrow this resource'}
-                        </button>
 
                         <p className="text-xs text-gray-400 text-center">
                             {resource.page_count > 0 ? `${resource.page_count} pages · ` : ''}

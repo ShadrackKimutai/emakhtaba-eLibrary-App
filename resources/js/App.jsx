@@ -10,6 +10,7 @@ import Register       from './pages/Register';
 import Pricing        from './pages/Pricing';
 import ResourceDetail from './pages/ResourceDetail';
 import Dashboard      from './pages/Dashboard';
+import Reader        from './pages/Reader';
 import Admin          from './pages/admin/Admin';
 import AdminUsers     from './pages/admin/AdminUsers';
 import AdminResources from './pages/admin/AdminResources';
@@ -32,6 +33,9 @@ export default function App() {
                         {/* Authenticated */}
                         <Route path="/dashboard" element={
                             <ProtectedRoute><Dashboard /></ProtectedRoute>
+                        } />
+                        <Route path="/resources/:id/read" element={
+                            <ProtectedRoute><Reader /></ProtectedRoute>
                         } />
 
                         {/* Admin */}

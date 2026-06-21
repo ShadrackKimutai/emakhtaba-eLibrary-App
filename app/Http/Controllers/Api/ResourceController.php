@@ -7,6 +7,8 @@ use App\Models\Resource;
 use App\Models\ResourcePageImage;
 use App\Services\UrlObfuscationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Spatie\PdfToImage\Pdf;
 
 class ResourceController extends Controller
 {
@@ -53,16 +55,54 @@ class ResourceController extends Controller
 
         $image = $resource->pageImages()->where('page_number', $page)->first();
 
+        // Generate page on demand if it hasn't been converted yet
         if (! $image) {
-            return response()->json(['message' => 'Page not found.'], 404);
+            $pdfPath = Storage::path($resource->file_path);
+
+            if (! file_exists($pdfPath)) {
+                return response()->json(['message' => 'Resource file not found.'], 404);
+            }
+
+            try {
+                $pdf = new Pdf($pdfPath);
+                $pageCount = $pdf->pageCount();
+
+                if ($page < 1 || $page > $pageCount) {
+                    return response()->json(['message' => 'Page not found.'], 404);
+                }
+
+                $dir      = "resources/{$resource->id}";
+                $filename = "{$dir}/page-{$page}.jpg";
+
+                Storage::disk('public')->makeDirectory($dir);
+                $pdf->selectPage($page)->save(Storage::disk('public')->path($filename));
+
+                $image = ResourcePageImage::create([
+                    'resource_id' => $resource->id,
+                    'page_number' => $page,
+                    'image_path'  => '/storage/' . $filename,
+                    'file_size'   => filesize(Storage::disk('public')->path($filename)),
+                ]);
+
+                if (! $resource->page_count) {
+                    $resource->update(['page_count' => $pageCount]);
+                }
+            } catch (\Throwable $e) {
+                return response()->json(['message' => 'Failed to generate page.'], 500);
+            }
         }
 
-        $token = $this->obfuscation->generateObfuscatedToken($resource->id, $user->id);
+        $filePath = public_path($image->image_path);
 
-        return response()->json([
-            'token'      => $token,
-            'page'       => $page,
-            'expires_in' => $borrow->getTimeRemaining(),
+        if (! file_exists($filePath)) {
+            return response()->json(['message' => 'Page image not found.'], 404);
+        }
+
+        return response()->file($filePath, [
+            'Content-Type'              => 'image/jpeg',
+            'Content-Disposition'       => 'inline',
+            'Cache-Control'             => 'private, no-store',
+            'X-Content-Type-Options'    => 'nosniff',
         ]);
     }
 

@@ -99,12 +99,20 @@ export default function Dashboard() {
                                     <span>Time left: <Countdown expiresAt={b.expires_at} /></span>
                                 </div>
                             </div>
-                            <button
-                                onClick={() => handleRelinquish(b.id)}
-                                className="text-xs text-red-500 hover:text-red-700 border border-red-200 rounded-lg px-3 py-1.5"
-                            >
-                                Return
-                            </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                                <Link
+                                    to={`/resources/${b.resource_id}/read`}
+                                    className="text-xs bg-indigo-600 text-white rounded-lg px-3 py-1.5 hover:bg-indigo-700 transition-colors"
+                                >
+                                    Read
+                                </Link>
+                                <button
+                                    onClick={() => handleRelinquish(b.id)}
+                                    className="text-xs text-red-500 hover:text-red-700 border border-red-200 rounded-lg px-3 py-1.5"
+                                >
+                                    Return
+                                </button>
+                            </div>
                         </div>
                     ))}
                 </div>
