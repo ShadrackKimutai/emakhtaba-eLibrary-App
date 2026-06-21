@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import Logo from './Logo';
 
 export default function Navbar() {
     const { user, logout } = useAuth();
@@ -12,8 +13,8 @@ export default function Navbar() {
 
     return (
         <nav className="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
-            <Link to="/" className="text-xl font-semibold text-indigo-600 tracking-tight">
-                mkataba
+            <Link to="/">
+                <Logo />
             </Link>
 
             <div className="flex items-center gap-6 text-sm">
