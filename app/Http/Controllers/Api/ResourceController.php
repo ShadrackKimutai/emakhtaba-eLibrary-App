@@ -5,14 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Resource;
 use App\Models\ResourcePageImage;
-use App\Services\UrlObfuscationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Spatie\PdfToImage\Pdf;
 
 class ResourceController extends Controller
 {
-    public function __construct(private UrlObfuscationService $obfuscation) {}
+    public function __construct() {}
 
     public function index(Request $request)
     {
@@ -75,7 +74,7 @@ class ResourceController extends Controller
                 $filename = "{$dir}/page-{$page}.jpg";
 
                 Storage::disk('public')->makeDirectory($dir);
-                $pdf->selectPage($page)->save(Storage::disk('public')->path($filename));
+                $pdf->resolution(96)->quality(80)->selectPage($page)->save(Storage::disk('public')->path($filename));
 
                 $image = ResourcePageImage::create([
                     'resource_id' => $resource->id,
@@ -87,7 +86,7 @@ class ResourceController extends Controller
                 if (! $resource->page_count) {
                     $resource->update(['page_count' => $pageCount]);
                 }
-            } catch (\Throwable $e) {
+            } catch (\Throwable) {
                 return response()->json(['message' => 'Failed to generate page.'], 500);
             }
         }

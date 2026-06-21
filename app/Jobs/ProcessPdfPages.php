@@ -40,7 +40,7 @@ class ProcessPdfPages implements ShouldQueue
             // Convert only page 1 for the cover image
             $filename = "{$dir}/page-1.jpg";
             $outputPath = Storage::disk('public')->path($filename);
-            $pdf->selectPage(1)->save($outputPath);
+            $pdf->resolution(96)->quality(80)->selectPage(1)->save($outputPath);
 
             ResourcePageImage::where('resource_id', $this->resource->id)->delete();
             ResourcePageImage::create([

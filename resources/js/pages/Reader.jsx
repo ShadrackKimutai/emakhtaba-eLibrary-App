@@ -34,7 +34,7 @@ export default function Reader() {
     const [pageLoading, setPageLoading] = useState(false);
     const [error, setError]           = useState('');
     const [returning, setReturning]   = useState(false);
-    const prevBlobUrl                 = useRef(null);
+    const pageCache                   = useRef(new Map()); // pageNum → blob URL
 
     // Load resource metadata + verify active borrow
     useEffect(() => {
@@ -51,28 +51,51 @@ export default function Reader() {
         }).catch(() => navigate(`/resources/${id}`));
     }, [id, user]);
 
+    // Silently fetch a page into cache without showing loading state
+    const prefetch = useCallback((pageNum) => {
+        if (!pageNum) return;
+        if (pageCache.current.has(pageNum)) return;
+        pageCache.current.set(pageNum, 'loading'); // sentinel to avoid duplicate requests
+        client.get(`/resources/${id}/pages/${pageNum}`, { responseType: 'blob', timeout: 60000 })
+            .then((res) => pageCache.current.set(pageNum, URL.createObjectURL(res.data)))
+            .catch(() => pageCache.current.delete(pageNum));
+    }, [id]);
+
     const loadPage = useCallback(async (pageNum) => {
         setPageLoading(true);
         setError('');
         try {
-            const res = await client.get(`/resources/${id}/pages/${pageNum}`, {
-                responseType: 'blob',
-                timeout: 60000,
-            });
-            const url = URL.createObjectURL(res.data);
-            // Revoke previous blob to free memory
-            if (prevBlobUrl.current) URL.revokeObjectURL(prevBlobUrl.current);
-            prevBlobUrl.current = url;
+            let url = pageCache.current.get(pageNum);
+
+            if (url === 'loading') {
+                // Prefetch already in flight — wait for it by polling
+                url = await new Promise((resolve, reject) => {
+                    const check = setInterval(() => {
+                        const cached = pageCache.current.get(pageNum);
+                        if (cached && cached !== 'loading') { clearInterval(check); resolve(cached); }
+                        if (!pageCache.current.has(pageNum)) { clearInterval(check); reject(); }
+                    }, 100);
+                });
+            } else if (!url) {
+                const res = await client.get(`/resources/${id}/pages/${pageNum}`, {
+                    responseType: 'blob',
+                    timeout: 60000,
+                });
+                url = URL.createObjectURL(res.data);
+                pageCache.current.set(pageNum, url);
+            }
+
             setPageUrl(url);
             setPage(pageNum);
+            prefetch(pageNum + 1); // start loading next page in background
         } catch (err) {
-            if (err.response?.status === 403) navigate(`/resources/${id}`);
-            else if (err.response?.status === 404) setError('No more pages.');
+            if (err?.response?.status === 403) navigate(`/resources/${id}`);
+            else if (err?.response?.status === 404) setError('No more pages.');
             else setError('Failed to load page. Please try again.');
         } finally {
             setPageLoading(false);
         }
-    }, [id]);
+    }, [id, prefetch]);
 
     // Load page 1 once borrow is confirmed
     useEffect(() => {
