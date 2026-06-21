@@ -82,13 +82,13 @@ class User extends Authenticatable
             return false;
         }
 
+        // Premium access is granted via user_type (Stripe subscription is supplementary)
         if ($this->isPremium()) {
-            return $this->subscribed('default');
+            return true;
         }
 
-        // Short-term: lease key must not be expired
-        return $this->temporary_key_expires_at !== null
-            && $this->temporary_key_expires_at->isFuture();
+        // Short-term users pay per borrow — no subscription to check
+        return true;
     }
 
     public function getSubscriptionTimeRemaining(): int
