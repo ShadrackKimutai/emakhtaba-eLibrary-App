@@ -15,6 +15,7 @@ import Admin          from './pages/admin/Admin';
 import AdminUsers     from './pages/admin/AdminUsers';
 import AdminResources from './pages/admin/AdminResources';
 import AdminPricing   from './pages/admin/AdminPricing';
+import AdminBorrows   from './pages/admin/AdminBorrows';
 
 export default function App() {
     return (
@@ -46,6 +47,7 @@ export default function App() {
                             <Route path="users"     element={<AdminUsers />} />
                             <Route path="resources" element={<AdminResources />} />
                             <Route path="pricing"   element={<AdminPricing />} />
+                            <Route path="borrows"   element={<AdminBorrows />} />
                         </Route>
 
                         <Route path="*" element={<Navigate to="/" replace />} />

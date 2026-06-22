@@ -41,7 +41,7 @@ class BorrowingController extends Controller
         try {
             $record = $this->borrowing->initiateBorrow($request->user(), $resource, $data['borrow_type']);
         } catch (\App\Exceptions\ResourceUnavailableException $e) {
-            return response()->json(['message' => $e->getMessage()], 409);
+            return response()->json(['message' => $e->getMessage(), 'expires_at' => $e->expiresAt], 409);
         } catch (\App\Exceptions\BorrowingNotAllowedException|\App\Exceptions\AccountBlockedException $e) {
             return response()->json(['message' => $e->getMessage()], 403);
         } catch (\App\Exceptions\SubscriptionExpiredException $e) {

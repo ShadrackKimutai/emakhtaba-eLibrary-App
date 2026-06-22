@@ -32,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Resources (protected)
     Route::get('resources/{resource}/pages/{page}',        [ResourceController::class, 'page']);
+    Route::get('resources/{resource}/pages-progress',      [ResourceController::class, 'pagesProgress']);
     Route::get('resources/{resource}/borrowing-info',      [ResourceController::class, 'borrowingInfo']);
 
     // Borrowing
@@ -64,5 +65,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('resources/{resource}',      [AdminController::class, 'deleteResource']);
         Route::post('pricing/update',              [AdminController::class, 'updatePricing']);
         Route::get('analytics',                    [AdminController::class, 'analytics']);
+        Route::get('borrows',                      [AdminController::class, 'borrows']);
+        Route::post('borrows/return-all',          [AdminController::class, 'returnAllBorrows']);
+        Route::post('borrows/{record}/return',     [AdminController::class, 'returnBorrow']);
     });
 });

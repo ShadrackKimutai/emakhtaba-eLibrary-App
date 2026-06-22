@@ -4,6 +4,7 @@ const tabs = [
     { to: '/admin/users',     label: 'Users' },
     { to: '/admin/resources', label: 'Resources' },
     { to: '/admin/pricing',   label: 'Pricing' },
+    { to: '/admin/borrows',   label: 'Borrows' },
 ];
 
 export default function Admin() {

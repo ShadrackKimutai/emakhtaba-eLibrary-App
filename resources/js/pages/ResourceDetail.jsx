@@ -14,6 +14,17 @@ function MetaRow({ label, value }) {
     );
 }
 
+function formatExpiresAt(iso) {
+    const dt = new Date(iso);
+    const days   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const h = dt.getHours();
+    const ampm  = h >= 12 ? 'PM' : 'AM';
+    const hour  = h % 12 || 12;
+    const mins  = String(dt.getMinutes()).padStart(2, '0');
+    return `${days[dt.getDay()]}, ${dt.getDate()} ${months[dt.getMonth()]} ${dt.getFullYear()} at ${hour}:${mins} ${ampm}`;
+}
+
 function joinArray(arr) {
     if (!arr || !arr.length) return null;
     return Array.isArray(arr) ? arr.join(', ') : arr;
@@ -29,6 +40,7 @@ export default function ResourceDetail() {
     const [message, setMessage] = useState('');
     const [borrowType, setBorrowType] = useState('day');
     const [activeBorrow, setActiveBorrow] = useState(null);
+    const [unavailableUntil, setUnavailableUntil] = useState(null);
 
     useEffect(() => {
         getResource(id)
@@ -56,7 +68,9 @@ export default function ResourceDetail() {
             setActiveBorrow(res.data.borrow);
             setMessage('');
         } catch (err) {
-            setMessage(err.response?.data?.message ?? 'Could not borrow this resource.');
+            const data = err.response?.data;
+            setMessage(data?.message ?? 'Could not borrow this resource.');
+            setUnavailableUntil(data?.expires_at ?? null);
         } finally {
             setBorrowing(false);
         }
@@ -189,6 +203,11 @@ export default function ResourceDetail() {
                         {message && (
                             <div className={`text-sm px-3 py-2 rounded-lg ${message.includes('Borrowed') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
                                 {message}
+                                {unavailableUntil && (
+                                    <p className="text-xs mt-1 opacity-80">
+                                        Scheduled return: {formatExpiresAt(unavailableUntil)}
+                                    </p>
+                                )}
                             </div>
                         )}
 

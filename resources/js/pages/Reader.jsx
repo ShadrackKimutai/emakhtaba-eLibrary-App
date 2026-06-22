@@ -22,42 +22,162 @@ function Countdown({ expiresAt }) {
     );
 }
 
+function PreparationScreen({ resource, borrow, preparation, onReturn, returning }) {
+    const pct          = preparation?.percent ?? 0;
+    const generated    = preparation?.generated ?? 0;
+    const total        = preparation?.total ?? 0;
+    const indeterminate = !total;
+
+    return (
+        <div className="-mx-4 -mt-8 flex flex-col items-center justify-center bg-gray-950 px-6" style={{ minHeight: 'calc(100vh - 56px)' }}>
+
+            {/* Top bar with title + timer */}
+            <div className="absolute top-0 left-0 right-0 flex items-center gap-3 px-4 py-2.5 bg-gray-900 border-b border-gray-800">
+                <span className="flex-1 text-sm text-white font-medium truncate">{resource?.title}</span>
+                {borrow && <Countdown expiresAt={borrow.expires_at} />}
+                <button
+                    onClick={onReturn}
+                    disabled={returning}
+                    className="text-xs text-red-400 hover:text-red-300 border border-red-800 hover:border-red-600 rounded-lg px-3 py-1 transition-colors shrink-0"
+                >
+                    {returning ? 'Returning…' : 'Return'}
+                </button>
+            </div>
+
+            {/* Preparation content */}
+            <div className="flex flex-col items-center gap-8 max-w-sm w-full text-center mt-14">
+
+                {/* Animated book icon */}
+                <div className="relative">
+                    <svg width="64" height="64" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="opacity-80">
+                        <rect x="15" y="8" width="2" height="18" rx="1" fill="url(#ps)" />
+                        <path d="M15 9 C15 9 8 10 5 13 L5 26 C5 26 9 24 15 25 L15 9Z" fill="url(#pl)" stroke="#6366f1" strokeWidth="0.5" strokeLinejoin="round" />
+                        <path d="M17 9 C17 9 24 10 27 13 L27 26 C27 26 23 24 17 25 L17 9Z" fill="url(#pr)" stroke="#818cf8" strokeWidth="0.5" strokeLinejoin="round" />
+                        <defs>
+                            <linearGradient id="pl" x1="5" y1="9" x2="15" y2="26" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#4f46e5" /><stop offset="100%" stopColor="#6366f1" />
+                            </linearGradient>
+                            <linearGradient id="pr" x1="27" y1="9" x2="17" y2="26" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#818cf8" /><stop offset="100%" stopColor="#a5b4fc" />
+                            </linearGradient>
+                            <linearGradient id="ps" x1="16" y1="8" x2="16" y2="26" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stopColor="#312e81" /><stop offset="100%" stopColor="#4338ca" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    {/* Spinning ring around book */}
+                    <div className="absolute inset-0 -m-3 rounded-full border-2 border-transparent border-t-indigo-500 animate-spin" />
+                </div>
+
+                <div>
+                    <h2 className="text-white text-lg font-semibold mb-2">Preparing your book</h2>
+                    <p className="text-gray-400 text-sm leading-relaxed">
+                        Your book is being prepared for reading. This may take a few minutes for longer documents.
+                        Please wait until this activity is complete.
+                    </p>
+                </div>
+
+                {/* Progress bar */}
+                <div className="w-full">
+                    <div className="flex justify-between items-center text-xs text-gray-500 mb-2">
+                        <span>
+                            {indeterminate
+                                ? 'Getting document ready…'
+                                : `${generated} of ${total} pages ready`}
+                        </span>
+                        {!indeterminate && (
+                            <span className="font-mono text-indigo-400">{pct}%</span>
+                        )}
+                    </div>
+                    <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
+                        {indeterminate ? (
+                            <div className="h-full w-1/3 bg-indigo-500 rounded-full animate-[shimmer_1.5s_ease-in-out_infinite]"
+                                style={{ animation: 'pulse 1.5s ease-in-out infinite' }} />
+                        ) : (
+                            <div
+                                className="h-full bg-indigo-500 rounded-full transition-all duration-700 ease-out"
+                                style={{ width: `${pct}%` }}
+                            />
+                        )}
+                    </div>
+                </div>
+
+                <p className="text-xs text-gray-600">
+                    You can leave this page and come back — your borrow timer is still running.
+                </p>
+            </div>
+        </div>
+    );
+}
+
 export default function Reader() {
     const { id } = useParams();
     const { user } = useAuth();
     const navigate = useNavigate();
 
-    const [resource, setResource]     = useState(null);
-    const [borrow, setBorrow]         = useState(null);
-    const [page, setPage]             = useState(1);
-    const [pageUrl, setPageUrl]       = useState(null);
-    const [pageLoading, setPageLoading] = useState(false);
-    const [error, setError]           = useState('');
-    const [returning, setReturning]   = useState(false);
-    const pageCache                   = useRef(new Map()); // pageNum → blob URL
+    const [resource, setResource]         = useState(null);
+    const [borrow, setBorrow]             = useState(null);
+    const [preparation, setPreparation]   = useState(null); // null | { generated, total, percent } | 'ready'
+    const [page, setPage]                 = useState(1);
+    const [pageUrl, setPageUrl]           = useState(null);
+    const [pageLoading, setPageLoading]   = useState(false);
+    const [error, setError]               = useState('');
+    const [returning, setReturning]       = useState(false);
+    const pageCache                       = useRef(new Map());
 
     // Load resource metadata + verify active borrow
     useEffect(() => {
         if (!user) { navigate('/login'); return; }
 
-        Promise.all([
-            getResource(id),
-            myResources(),
-        ]).then(([resRes, borrowRes]) => {
-            setResource(resRes.data);
-            const active = borrowRes.data.find(b => String(b.resource_id) === String(id));
-            if (!active) { navigate(`/resources/${id}`); return; }
-            setBorrow(active);
-        }).catch(() => navigate(`/resources/${id}`));
+        Promise.all([getResource(id), myResources()])
+            .then(([resRes, borrowRes]) => {
+                setResource(resRes.data);
+                const active = borrowRes.data.find(b => String(b.resource_id) === String(id));
+                if (!active) { navigate(`/resources/${id}`); return; }
+                setBorrow(active);
+            })
+            .catch(() => navigate(`/resources/${id}`));
     }, [id, user]);
 
-    // Silently fetch a page into cache without showing loading state
+    // Poll pages-progress until all pages are generated
+    useEffect(() => {
+        if (!borrow || !resource) return;
+
+        let cancelled = false;
+
+        const check = async () => {
+            try {
+                const res = await client.get(`/resources/${id}/pages-progress`);
+                if (cancelled) return;
+                const { generated, total, percent, ready } = res.data;
+                if (ready) {
+                    setPreparation('ready');
+                } else {
+                    setPreparation({ generated, total, percent });
+                }
+            } catch {
+                // transient network error — keep polling
+            }
+        };
+
+        check();
+        const interval = setInterval(() => {
+            if (!cancelled) check();
+        }, 2500);
+
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+        };
+    }, [borrow, resource, id]);
+
+    // Silently fetch a page into cache
     const prefetch = useCallback((pageNum) => {
         if (!pageNum) return;
         if (pageCache.current.has(pageNum)) return;
-        pageCache.current.set(pageNum, 'loading'); // sentinel to avoid duplicate requests
+        pageCache.current.set(pageNum, 'loading');
         client.get(`/resources/${id}/pages/${pageNum}`, { responseType: 'blob', timeout: 60000 })
-            .then((res) => pageCache.current.set(pageNum, URL.createObjectURL(res.data)))
+            .then(res => pageCache.current.set(pageNum, URL.createObjectURL(res.data)))
             .catch(() => pageCache.current.delete(pageNum));
     }, [id]);
 
@@ -68,12 +188,11 @@ export default function Reader() {
             let url = pageCache.current.get(pageNum);
 
             if (url === 'loading') {
-                // Prefetch already in flight — wait for it by polling
                 url = await new Promise((resolve, reject) => {
                     const check = setInterval(() => {
                         const cached = pageCache.current.get(pageNum);
                         if (cached && cached !== 'loading') { clearInterval(check); resolve(cached); }
-                        if (!pageCache.current.has(pageNum)) { clearInterval(check); reject(); }
+                        if (!pageCache.current.has(pageNum))  { clearInterval(check); reject(); }
                     }, 100);
                 });
             } else if (!url) {
@@ -87,7 +206,7 @@ export default function Reader() {
 
             setPageUrl(url);
             setPage(pageNum);
-            prefetch(pageNum + 1); // start loading next page in background
+            prefetch(pageNum + 1);
         } catch (err) {
             if (err?.response?.status === 403) navigate(`/resources/${id}`);
             else if (err?.response?.status === 404) setError('No more pages.');
@@ -97,10 +216,10 @@ export default function Reader() {
         }
     }, [id, prefetch]);
 
-    // Load page 1 once borrow is confirmed
+    // Start reading as soon as preparation finishes
     useEffect(() => {
-        if (borrow) loadPage(1);
-    }, [borrow]);
+        if (preparation === 'ready') loadPage(1);
+    }, [preparation]);
 
     // Keyboard navigation
     useEffect(() => {
@@ -131,15 +250,33 @@ export default function Reader() {
 
     const prevent = (e) => e.preventDefault();
 
+    // Loading initial data
     if (!resource || !borrow) {
-        return <div className="flex items-center justify-center py-32 text-gray-400">Loading reader…</div>;
+        return (
+            <div className="flex items-center justify-center py-32 text-gray-400">
+                <div className="w-6 h-6 border-2 border-gray-600 border-t-indigo-500 rounded-full animate-spin mr-3" />
+                Loading…
+            </div>
+        );
+    }
+
+    // Preparation phase — pages are being generated
+    if (preparation !== 'ready') {
+        return (
+            <PreparationScreen
+                resource={resource}
+                borrow={borrow}
+                preparation={preparation}
+                onReturn={handleReturn}
+                returning={returning}
+            />
+        );
     }
 
     const atStart = page <= 1;
     const atEnd   = resource.page_count > 0 && page >= resource.page_count;
 
     return (
-        // Break out of layout padding, fill viewport height
         <div className="-mx-4 -mt-8 flex flex-col bg-gray-950" style={{ minHeight: 'calc(100vh - 56px)' }}>
 
             {/* ── Top bar ── */}
@@ -169,11 +306,7 @@ export default function Reader() {
                 {pageLoading ? (
                     <div className="text-center text-gray-500">
                         <div className="w-8 h-8 border-2 border-gray-600 border-t-indigo-500 rounded-full animate-spin mx-auto mb-3" />
-                        <p className="text-sm">
-                            {page > 1 && resource.pageImages?.length < page
-                                ? 'Generating page…'
-                                : 'Loading…'}
-                        </p>
+                        <p className="text-sm">Loading…</p>
                     </div>
                 ) : error ? (
                     <div className="text-center">

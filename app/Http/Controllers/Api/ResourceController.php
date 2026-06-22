@@ -105,6 +105,27 @@ class ResourceController extends Controller
         ]);
     }
 
+    public function pagesProgress(Request $request, Resource $resource)
+    {
+        $borrow = $request->user()->activeBorrows()->where('resource_id', $resource->id)->first();
+
+        if (! $borrow) {
+            return response()->json(['message' => 'No active borrow for this resource.'], 403);
+        }
+
+        $total     = $resource->page_count ?? 0;
+        $generated = $resource->pageImages()->count();
+        $ready     = $total > 0 && $generated >= $total;
+        $percent   = $total > 0 ? (int) round(($generated / $total) * 100) : 0;
+
+        return response()->json([
+            'generated' => $generated,
+            'total'     => $total,
+            'percent'   => $percent,
+            'ready'     => $ready,
+        ]);
+    }
+
     public function borrowingInfo(Request $request, Resource $resource)
     {
         $user = $request->user();

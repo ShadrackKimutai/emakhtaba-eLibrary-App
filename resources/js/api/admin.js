@@ -11,3 +11,6 @@ export const uploadResource = (formData) =>
 export const deleteResource = (id) => client.delete(`/admin/resources/${id}`);
 export const updatePricing = (data) => client.post('/admin/pricing/update', data);
 export const analytics = () => client.get('/admin/analytics');
+export const adminBorrows = () => client.get('/admin/borrows');
+export const adminReturnBorrow = (id) => client.post(`/admin/borrows/${id}/return`);
+export const adminReturnAll = () => client.post('/admin/borrows/return-all');

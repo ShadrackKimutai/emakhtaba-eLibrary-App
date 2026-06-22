@@ -5,11 +5,11 @@ namespace App\Services;
 use App\Exceptions\BorrowingNotAllowedException;
 use App\Exceptions\ResourceUnavailableException;
 use App\Exceptions\SubscriptionExpiredException;
+use App\Jobs\GenerateResourcePages;
 use App\Models\BorrowingRecord;
 use App\Models\Resource;
 use App\Models\ResourcePageImage;
 use App\Models\User;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class BorrowingService
@@ -35,7 +35,12 @@ class BorrowingService
         }
 
         if (! $resource->isAvailableForUser($user)) {
-            throw new ResourceUnavailableException('This resource is currently borrowed by another user.');
+            $activeBorrow = $resource->activeBorrows()->first();
+            $expiresAt    = $activeBorrow?->expires_at?->toIso8601String();
+            throw new ResourceUnavailableException(
+                'This resource is currently borrowed by another user.',
+                $expiresAt,
+            );
         }
     }
 
@@ -48,7 +53,7 @@ class BorrowingService
 
         $expiresAt = $this->calculateExpiry($borrowType);
 
-        return BorrowingRecord::create([
+        $record = BorrowingRecord::create([
             'user_id'       => $user->id,
             'resource_id'   => $resource->id,
             'borrow_type'   => $borrowType,
@@ -56,6 +61,10 @@ class BorrowingService
             'expires_at'    => $expiresAt,
             'temporary_key' => $this->generateTemporaryKey(),
         ]);
+
+        GenerateResourcePages::dispatch($resource);
+
+        return $record;
     }
 
     public function getActiveBorrows(User $user)
@@ -75,7 +84,6 @@ class BorrowingService
 
     private function purgeReadingPages(int $resourceId): void
     {
-        // Delete all pages beyond page 1 — page 1 is kept as the cover image
         $pages = ResourcePageImage::where('resource_id', $resourceId)
             ->where('page_number', '>', 1)
             ->get();

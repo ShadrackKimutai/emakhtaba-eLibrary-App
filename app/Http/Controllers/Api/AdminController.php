@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessPdfPages;
+use App\Models\BorrowingRecord;
 use App\Models\Resource;
 use App\Models\User;
+use App\Services\BorrowingService;
 use App\Services\PricingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +15,10 @@ use Illuminate\Support\Facades\Storage;
 
 class AdminController extends Controller
 {
-    public function __construct(private PricingService $pricing) {}
+    public function __construct(
+        private PricingService $pricing,
+        private BorrowingService $borrowing,
+    ) {}
 
     public function users()
     {
@@ -156,6 +161,41 @@ class AdminController extends Controller
         $config = $this->pricing->updatePricing($data);
 
         return response()->json(['pricing' => $config]);
+    }
+
+    public function borrows()
+    {
+        $borrows = BorrowingRecord::with(['user:id,name,email', 'resource:id,title'])
+            ->where('is_returned', false)
+            ->where('expires_at', '>', now())
+            ->orderByDesc('started_at')
+            ->get();
+
+        return response()->json($borrows);
+    }
+
+    public function returnBorrow(BorrowingRecord $record)
+    {
+        if ($record->is_returned) {
+            return response()->json(['message' => 'Already returned.'], 422);
+        }
+
+        $this->borrowing->returnBorrow($record);
+
+        return response()->json(['message' => 'Resource returned.']);
+    }
+
+    public function returnAllBorrows()
+    {
+        $active = BorrowingRecord::where('is_returned', false)
+            ->where('expires_at', '>', now())
+            ->get();
+
+        foreach ($active as $record) {
+            $this->borrowing->returnBorrow($record);
+        }
+
+        return response()->json(['returned' => $active->count()]);
     }
 
     public function analytics()
