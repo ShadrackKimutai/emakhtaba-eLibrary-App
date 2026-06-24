@@ -79,7 +79,16 @@ class BorrowingService
     public function returnBorrow(BorrowingRecord $record): void
     {
         $record->returnResource();
-        $this->purgeReadingPages($record->resource_id);
+
+        // Only purge pages when this was the last active borrow for the resource
+        $remainingBorrows = BorrowingRecord::where('resource_id', $record->resource_id)
+            ->where('is_returned', false)
+            ->where('expires_at', '>', now())
+            ->count();
+
+        if ($remainingBorrows === 0) {
+            $this->purgeReadingPages($record->resource_id);
+        }
     }
 
     private function purgeReadingPages(int $resourceId): void
