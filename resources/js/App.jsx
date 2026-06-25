@@ -7,6 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import Browse         from './pages/Browse';
 import Login          from './pages/Login';
 import Register       from './pages/Register';
+import EmailVerified  from './pages/EmailVerified';
 import Pricing        from './pages/Pricing';
 import ResourceDetail from './pages/ResourceDetail';
 import Dashboard      from './pages/Dashboard';
@@ -30,6 +31,7 @@ export default function App() {
                         <Route path="/register"          element={<Register />} />
                         <Route path="/pricing"           element={<Pricing />} />
                         <Route path="/resources/:id"     element={<ResourceDetail />} />
+                        <Route path="/email-verified"    element={<EmailVerified />} />
 
                         {/* Authenticated */}
                         <Route path="/dashboard" element={

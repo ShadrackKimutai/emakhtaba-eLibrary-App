@@ -6,10 +6,13 @@ use App\Exceptions\BorrowingNotAllowedException;
 use App\Exceptions\ResourceUnavailableException;
 use App\Exceptions\SubscriptionExpiredException;
 use App\Jobs\GenerateResourcePages;
+use App\Mail\BorrowConfirmation;
+use App\Mail\ResourceReturned;
 use App\Models\BorrowingRecord;
 use App\Models\Resource;
 use App\Models\ResourcePageImage;
 use App\Models\User;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class BorrowingService
@@ -63,6 +66,7 @@ class BorrowingService
         ]);
 
         GenerateResourcePages::dispatch($resource);
+        Mail::to($user)->queue(new BorrowConfirmation($record->load(['user', 'resource'])));
 
         return $record;
     }
@@ -78,7 +82,12 @@ class BorrowingService
 
     public function returnBorrow(BorrowingRecord $record): void
     {
+        $record->loadMissing(['user', 'resource']);
         $record->returnResource();
+
+        if ($record->user) {
+            Mail::to($record->user)->queue(new ResourceReturned($record));
+        }
 
         // Only purge pages when this was the last active borrow for the resource
         $remainingBorrows = BorrowingRecord::where('resource_id', $record->resource_id)

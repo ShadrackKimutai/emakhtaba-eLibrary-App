@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getResource } from '../api/resources';
 import { initiateBorrow, myResources } from '../api/borrowing';
+import { resendVerification } from '../api/auth';
 import { useAuth } from '../contexts/AuthContext';
 
 function MetaRow({ label, value }) {
@@ -41,6 +42,9 @@ export default function ResourceDetail() {
     const [borrowType, setBorrowType] = useState('day');
     const [activeBorrow, setActiveBorrow] = useState(null);
     const [unavailableUntil, setUnavailableUntil] = useState(null);
+    const [emailNotVerified, setEmailNotVerified] = useState(false);
+    const [resendingVerification, setResendingVerification] = useState(false);
+    const [verificationResent, setVerificationResent] = useState(false);
 
     useEffect(() => {
         getResource(id)
@@ -62,6 +66,8 @@ export default function ResourceDetail() {
         if (!user) { navigate('/login'); return; }
         setBorrowing(true);
         setMessage('');
+        setEmailNotVerified(false);
+        setVerificationResent(false);
         try {
             const type = user.user_type === 'premium' ? 'premium' : borrowType;
             const res = await initiateBorrow({ resource_id: id, borrow_type: type });
@@ -69,10 +75,26 @@ export default function ResourceDetail() {
             setMessage('');
         } catch (err) {
             const data = err.response?.data;
-            setMessage(data?.message ?? 'Could not borrow this resource.');
-            setUnavailableUntil(data?.expires_at ?? null);
+            if (data?.error === 'email_not_verified') {
+                setEmailNotVerified(true);
+            } else {
+                setMessage(data?.message ?? 'Could not borrow this resource.');
+                setUnavailableUntil(data?.expires_at ?? null);
+            }
         } finally {
             setBorrowing(false);
+        }
+    };
+
+    const handleResendVerification = async () => {
+        setResendingVerification(true);
+        try {
+            await resendVerification();
+            setVerificationResent(true);
+        } catch {
+            // silently ignore — user can try again
+        } finally {
+            setResendingVerification(false);
         }
     };
 
@@ -200,6 +222,23 @@ export default function ResourceDetail() {
 
                     {/* Borrow / Read */}
                     <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-3">
+                        {emailNotVerified && (
+                            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-3 py-2 rounded-lg">
+                                <p className="font-medium">Email verification required</p>
+                                <p className="text-xs mt-0.5 opacity-80">Please verify your email address before borrowing resources.</p>
+                                {verificationResent ? (
+                                    <p className="text-xs mt-2 text-green-700 font-medium">Verification email sent — check your inbox.</p>
+                                ) : (
+                                    <button
+                                        onClick={handleResendVerification}
+                                        disabled={resendingVerification}
+                                        className="text-xs mt-2 text-amber-700 underline disabled:opacity-50"
+                                    >
+                                        {resendingVerification ? 'Sending…' : 'Resend verification email'}
+                                    </button>
+                                )}
+                            </div>
+                        )}
                         {message && (
                             <div className={`text-sm px-3 py-2 rounded-lg ${message.includes('Borrowed') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
                                 {message}

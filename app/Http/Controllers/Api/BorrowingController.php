@@ -36,6 +36,13 @@ class BorrowingController extends Controller
             'borrow_type' => 'required|in:hour,day,week,premium',
         ]);
 
+        if (! $request->user()->hasVerifiedEmail()) {
+            return response()->json([
+                'message' => 'Please verify your email address before borrowing resources.',
+                'error'   => 'email_not_verified',
+            ], 403);
+        }
+
         $resource = Resource::findOrFail($data['resource_id']);
 
         try {

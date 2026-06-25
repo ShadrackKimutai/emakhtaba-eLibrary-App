@@ -13,6 +13,8 @@ Route::prefix('auth')->group(function () {
     Route::post('register-premium',   [AuthController::class, 'registerPremium']);
     Route::post('register-shortterm', [AuthController::class, 'registerShortTerm']);
     Route::post('login',              [AuthController::class, 'login']);
+    Route::get('email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+        ->name('verification.verify');
 });
 
 Route::get('resources',                       [ResourceController::class, 'index']);
@@ -27,8 +29,9 @@ Route::get('pricing/tiers',                   [PricingController::class, 'tiers'
 Route::middleware('auth:sanctum')->group(function () {
 
     // Auth
-    Route::post('auth/logout', [AuthController::class, 'logout']);
-    Route::get('auth/me',      [AuthController::class, 'me']);
+    Route::post('auth/logout',          [AuthController::class, 'logout']);
+    Route::get('auth/me',               [AuthController::class, 'me']);
+    Route::post('auth/email/resend',    [AuthController::class, 'resendVerification']);
 
     // Resources (protected)
     Route::get('resources/{resource}/pages/{page}',        [ResourceController::class, 'page']);
