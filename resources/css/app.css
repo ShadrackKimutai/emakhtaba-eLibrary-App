@@ -6,4 +6,17 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Override indigo to match the emakhtaba logo's navy-blue palette */
+    --color-indigo-50:  #f0f5fa;
+    --color-indigo-100: #dce8f4;
+    --color-indigo-200: #b9d2e9;
+    --color-indigo-300: #8db5d8;
+    --color-indigo-400: #5e93c4;
+    --color-indigo-500: #3574b0;
+    --color-indigo-600: #1e5c9e;
+    --color-indigo-700: #184c84;
+    --color-indigo-800: #133b67;
+    --color-indigo-900: #0e2b4a;
+    --color-indigo-950: #071a2e;
 }
